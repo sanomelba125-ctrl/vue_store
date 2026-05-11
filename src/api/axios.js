@@ -93,3 +93,13 @@ export function postJson(url, params) {
         headers: { 'Content-Type': 'application/json' }
     })
 }
+
+// axios.js 中新增
+export function postForm(url, params) {
+    return axios({
+        method: 'post',
+        url: url,
+        params: params,
+        responseType: 'text' // 不解析为 JSON
+    })
+}

@@ -2,12 +2,10 @@ import { get, post, postJson } from '../axios'
 
 // 提交订单 (结算)
 export function createOrder(data) {
-    // data 结构: { addressId, cartIds, goodsId, number }
     return postJson('/order/add', data)
 }
 
 // 获取订单列表
-// status: 0-待支付, 1-待发货, 2-待收货, 3-已完成, -1-已取消
 export function getOrderList(params) {
     return get('/order/list', params)
 }
@@ -30,6 +28,11 @@ export function receiveOrder(orderId) {
 // 订单详情
 export function getOrderDetail(orderId) {
     return get(`/order/detail/${orderId}`)
+}
+
+// 支付宝支付后主动查询支付结果（不需要登录 token）
+export function queryAlipayResult(orderNo) {
+    return get('/api/alipay/query', { orderNo })
 }
 
 

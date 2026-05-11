@@ -121,7 +121,8 @@
 </template>
 
 <script>
-import { getOrderList, cancelOrder, receiveOrder, payOrder, applyRefund } from '@/api/modules/order'
+import { getOrderList, cancelOrder, receiveOrder, payOrder, applyRefund, queryAlipayResult } from '@/api/modules/order'
+import { postForm } from '@/api/axios'
 
 export default {
   name: 'UserOrder',
@@ -142,7 +143,23 @@ export default {
     }
   },
   mounted() {
-    this.loadData()
+    // 检测是否从支付宝支付完成跳回（return-url 带了 paid=1 参数）
+    const paid = this.$route.query.paid
+    const orderNo = this.$route.query.out_trade_no  // 支付宝 return-url 会附带此参数
+    if (paid === '1' && orderNo) {
+      // 主动查询支付结果，更新订单状态后再加载列表
+      queryAlipayResult(orderNo).then(res => {
+        if (res.statusCode === '200' && res.data) {
+          this.$message.success('支付成功，订单已更新')
+        }
+      }).catch(() => {}).finally(() => {
+        // 清除 URL 中的查询参数，避免刷新重复触发
+        this.$router.replace({ path: '/user/order' })
+        this.loadData()
+      })
+    } else {
+      this.loadData()
+    }
   },
   methods: {
     // 加载数据
@@ -207,14 +224,36 @@ export default {
 
     //  支付
     handlePay(item) {
-      this.$confirm('模拟支付流程，确认支付?', '支付', { type: 'success' }).then(() => {
-        payOrder(item.id).then(res => {
-          if (res.statusCode === '200') {
-            this.$message.success('支付成功')
-            this.loadData()
+      this.$confirm('即将跳转到支付宝收银台进行支付，确认？', '支付', { type: 'success' }).then(() => {
+        // 先同步打开一个新窗口，避免被浏览器当作弹窗拦截
+        const payWindow = window.open('', '_blank')
+        if (!payWindow) {
+          this.$message.error('请允许浏览器弹出新窗口，再重试支付')
+          return
+        }
+        payWindow.document.write('<p style="font-family:sans-serif;padding:30px;">正在跳转到支付宝收银台，请稍候...</p>')
+
+        // 发起支付请求，后端返回一段自动提交的表单 HTML
+        postForm('/api/alipay/pay', {
+          orderNo: item.no,
+          totalAmount: item.totalPrice,
+          subject: `商城订单-${item.no}`
+        }).then(htmlContent => {
+          if (!htmlContent) {
+            payWindow.close()
+            this.$message.error('支付请求失败：未收到支付表单')
+            return
           }
+          // 把后端返回的 form 写入新窗口，浏览器会自动提交到支付宝
+          payWindow.document.open()
+          payWindow.document.write(htmlContent)
+          payWindow.document.close()
+        }).catch(err => {
+          console.error('支付请求失败:', err)
+          payWindow.close()
+          this.$message.error('支付请求失败')
         })
-      }).catch(()=>{})
+      }).catch(() => {})
     },
 
     // 确认收货

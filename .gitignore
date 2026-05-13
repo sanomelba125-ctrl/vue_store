@@ -1,12 +1,11 @@
-# 依赖目录
+# 依赖目录（npm install 自动生成，不提交）
 node_modules/
 
-# 编译输出
+# 编译输出（构建产物，不提交）
 dist/
 build/
 
-# 环境配置文件
-.env
+# 环境配置文件（含本地密钥/地址等敏感信息，不提交）
 .env.local
 .env.*.local
 
@@ -14,11 +13,14 @@ build/
 *.log
 logs/
 
+# Kiro IDE 配置（本地 IDE 专属，不提交）
+.kiro/
+
 # 系统文件
 .DS_Store
 Thumbs.db
 
-# IDE配置文件
+# IDE 配置文件
 .vscode/
 .idea/
 *.swp

@@ -62,3 +62,13 @@ export function forceRefund(orderId, reason) {
 export function applyRefund(orderId, reason) {
     return post('/order/refund/apply', { orderId, reason })
 }
+
+// 用户删除订单
+export function deleteOrder(orderId) {
+    return post('/order/delete', { orderId })
+}
+
+// 商家删除订单
+export function deleteShopOrder(orderId) {
+    return post('/order/shop/delete', { orderId })
+}

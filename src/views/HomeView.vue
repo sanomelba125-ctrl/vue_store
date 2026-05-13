@@ -3,7 +3,11 @@
     <nav-bar />
     
     <div class="main-content">
-      <home-search @search="onSearch" />
+      <div class="search-sticky-wrapper" :class="{ 'is-sticky': isSearchSticky }">
+        <div class="search-inner">
+          <home-search @search="onSearch" />
+        </div>
+      </div>
       
       <div class="banner-area">
         <home-category @category-click="onCategoryClick" />
@@ -15,18 +19,6 @@
       
       <home-goods-list ref="goodsListRef" />
     </div>
-
-    <el-dialog title="店铺搜索结果" :visible.sync="shopDialogVisible" width="600px">
-        <el-table :data="shopResults" v-loading="shopLoading">
-            <el-table-column property="shopname" label="店铺名称"></el-table-column>
-            <el-table-column property="telephone" label="电话"></el-table-column>
-            <el-table-column label="操作">
-                <template slot-scope="scope">
-                    <el-button type="text" @click="toShop(scope.row.id)">进入店铺</el-button>
-                </template>
-            </el-table-column>
-        </el-table>
-    </el-dialog>
   </div>
 </template>
 
@@ -36,7 +28,6 @@ import HomeGoodsList from '@/components/home/HomeGoodsList'
 import HomeSearch from '@/components/home/HomeSearch'
 import NavBar from '@/components/common/NavBar'
 import HomeCategory from '@/components/home/HomeCategory'
-import { getShopList } from '@/api/modules/shop'
 
 export default {
   name: 'HomeView',
@@ -49,11 +40,23 @@ export default {
   },
    data() {
     return {
-      // 店铺搜索相关数据
-        shopDialogVisible: false,
-        shopResults: [],
-        shopLoading: false
+        isSearchSticky: false
     }
+  },
+  mounted() {
+    this._handleScroll = () => {
+      // 获取搜索栏容器的原始位置
+      const wrapper = this.$el.querySelector('.search-sticky-wrapper')
+      if (wrapper) {
+        const rect = wrapper.getBoundingClientRect()
+        // 当搜索栏贴到顶部时（top <= 0），说明已经 sticky 了
+        this.isSearchSticky = rect.top <= 0
+      }
+    }
+    window.addEventListener('scroll', this._handleScroll, { passive: true })
+  },
+  beforeDestroy() {
+    window.removeEventListener('scroll', this._handleScroll)
   },
   methods: {
       onSearch({ type, keyword }) {
@@ -71,19 +74,8 @@ export default {
           this.$refs.goodsListRef.filterByCategory(categoryId);
       },
       searchShops(keyword) {
-          this.shopDialogVisible = true;// 打开弹窗
-          this.shopLoading = true;
-          //调用后端 shop list 接口
-          getShopList({ name: keyword, pageNum: 1, pageSize: 100 }).then(res => {
-              this.shopLoading = false;
-              if (res.statusCode === '200') {
-                  this.shopResults = res.data.records;
-              }
-          }).catch(() => { this.shopLoading = false; });
-      },
-      toShop(id) {
-          this.shopDialogVisible = false;
-          this.$router.push(`/shop/${id}`);
+          // 跳转到店铺搜索结果页
+          this.$router.push({ path: '/shop/search', query: { keyword } });
       }
   }
 }
@@ -98,14 +90,37 @@ export default {
   width: 1200px; 
   margin: 0 auto;
 }
+
+/* 搜索栏吸顶 */
+.search-sticky-wrapper {
+  position: sticky;
+  top: 0;
+  z-index: 1100;
+  background: #fff;
+  transition: box-shadow 0.25s, background-color 0.25s;
+}
+/* 吸顶激活时：撑满屏幕宽度 + 阴影 */
+.search-sticky-wrapper.is-sticky {
+  margin-left: calc(-50vw + 600px);
+  margin-right: calc(-50vw + 600px);
+  padding-left: calc(50vw - 600px);
+  padding-right: calc(50vw - 600px);
+  background: #fff;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+}
+.search-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
 .banner-area {
   display: flex;
   justify-content: space-between;
   margin-bottom: 20px;
 }
 .banner-wrapper {
-  flex: 1; /* 占据剩余宽度 */
-  margin-left: 10px; /* 和分类栏有点间距 */
-  overflow: hidden; /* 防止溢出 */
+  flex: 1;
+  margin-left: 10px;
+  overflow: hidden;
 }
 </style>

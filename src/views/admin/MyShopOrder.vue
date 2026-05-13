@@ -91,6 +91,15 @@
               强制退单
             </el-button>
 
+            <el-button
+              v-if="scope.row.status === -1 || scope.row.status === 3 || scope.row.status <= -3"
+              type="danger"
+              size="mini"
+              class="action-btn"
+              @click="handleDelete(scope.row)">
+              删除订单
+            </el-button>
+
           </div>
         </template>
       </el-table-column>
@@ -145,7 +154,7 @@
 </template>
 
 <script>
-import { getShopOrderList, deliveryOrder, auditRefund, forceRefund } from '@/api/modules/order'
+import { getShopOrderList, deliveryOrder, auditRefund, forceRefund, deleteShopOrder } from '@/api/modules/order'
 
 export default {
   name: 'MyShopOrder',
@@ -280,6 +289,24 @@ export default {
     // vueX状态颜色辅助
     getStatusType(status) {
        return this.$store.getters.getOrderStatusType(status)
+    },
+
+    // 删除订单
+    handleDelete(row) {
+      this.$confirm('删除后无法恢复，确定删除该订单吗？', '删除确认', {
+        type: 'warning',
+        confirmButtonText: '确定删除',
+        confirmButtonClass: 'el-button--danger'
+      }).then(() => {
+        deleteShopOrder(row.id).then(res => {
+          if (res.statusCode === '200') {
+            this.$message.success('订单已删除')
+            this.loadData()
+          } else {
+            this.$message.error(res.message)
+          }
+        })
+      }).catch(() => {})
     }
   }
 }

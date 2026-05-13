@@ -18,14 +18,20 @@
         </div>
 
         <div class="user-info">
-          <el-dropdown v-if="user && user.id" @command="handleCommand">
+          <el-dropdown
+            v-if="user && user.id"
+            trigger="click"
+            @command="handleCommand"
+          >
             <span class="el-dropdown-link">
-              欢迎, {{ user.nickname || user.username }}
+              <i class="el-icon-user-solid user-avatar-icon"></i>
+              {{ user.nickname || user.username }}
               <i class="el-icon-arrow-down el-icon--right"></i>
             </span>
             <el-dropdown-menu slot="dropdown">
-              <el-dropdown-item command="center">账号管理</el-dropdown-item>
-              <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+              <el-dropdown-item command="center" icon="el-icon-user">账号管理</el-dropdown-item>
+              <el-dropdown-item command="order" icon="el-icon-document">我的订单</el-dropdown-item>
+              <el-dropdown-item command="logout" icon="el-icon-switch-button" divided>退出登录</el-dropdown-item>
             </el-dropdown-menu>
           </el-dropdown>
           <span v-else @click="$router.push('/')" class="login-link">请登录</span>
@@ -142,6 +148,22 @@ export default {
     margin-right: 4px;
     color: #ff5000;
 }
-.el-dropdown-link { color: #fff; cursor: pointer; }
+.el-dropdown-link {
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+.el-dropdown-link:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.user-avatar-icon {
+  font-size: 16px;
+  color: #ff5000;
+}
 .login-link { cursor: pointer; color: #ff5000; }
 </style>

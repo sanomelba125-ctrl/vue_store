@@ -22,10 +22,20 @@
 <script>
 export default {
   name: 'HomeSearch',
+  props: {
+    initKeyword: {
+      type: String,
+      default: ''
+    },
+    initType: {
+      type: String,
+      default: 'goods'
+    }
+  },
   data() {
     return {
-      keyword: '',
-      searchType: 'goods' 
+      keyword: this.initKeyword,
+      searchType: this.initType
     }
   },
   methods: {

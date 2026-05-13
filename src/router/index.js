@@ -29,6 +29,11 @@ const routes = [
     name: 'orderConfirm', 
     component: () => import('../views/OrderConfirm.vue') 
   },
+  {
+    path: '/shop/search',
+    name: 'shopSearch',
+    component: () => import('../views/ShopSearchResult.vue')
+  },
   { 
     path: '/shop/:id', 
     name: 'shopDetail', 

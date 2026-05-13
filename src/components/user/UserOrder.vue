@@ -66,6 +66,7 @@
               <template v-if="item.status === 3">
                 <el-button size="mini" plain disabled>交易完成</el-button>
                 <el-button size="mini" type="text" @click="openRefundDialog(item)">申请退款</el-button>
+                <el-button size="mini" type="danger" plain @click="handleDelete(item)">删除订单</el-button>
               </template>
 
               <template v-if="item.status === -2">
@@ -75,6 +76,7 @@
                  <el-button size="mini" type="info" plain disabled>
                    {{ item.status === -1 ? '已取消' : '已退款' }}
                  </el-button>
+                 <el-button size="mini" type="danger" plain @click="handleDelete(item)">删除订单</el-button>
               </template>
           </div>
 
@@ -121,7 +123,7 @@
 </template>
 
 <script>
-import { getOrderList, cancelOrder, receiveOrder, payOrder, applyRefund, queryAlipayResult } from '@/api/modules/order'
+import { getOrderList, cancelOrder, receiveOrder, payOrder, applyRefund, queryAlipayResult, deleteOrder } from '@/api/modules/order'
 import { postForm } from '@/api/axios'
 
 export default {
@@ -290,6 +292,28 @@ export default {
           this.$message.error(res.message)
         }
       })
+    },
+
+    // 删除订单
+    handleDelete(item) {
+      this.$confirm('删除后无法恢复，确定删除该订单吗？', '删除确认', {
+        type: 'warning',
+        confirmButtonText: '确定删除',
+        confirmButtonClass: 'el-button--danger'
+      }).then(() => {
+        deleteOrder(item.id).then(res => {
+          if (res.statusCode === '200') {
+            this.$message.success('订单已删除')
+            // 如果当前页只剩 1 条且不是第 1 页，先退到上一页再加载
+            if (this.list.length === 1 && this.pageParams.pageNum > 1) {
+              this.pageParams.pageNum -= 1
+            }
+            this.loadData()
+          } else {
+            this.$message.error(res.message)
+          }
+        })
+      }).catch(() => {})
     }
   }
 }

@@ -1,7 +1,10 @@
 <template>
   <div class="confirm-page">
     <div class="w">
-      <div class="page-header">确认订单信息</div>
+      <div class="page-header">
+        <el-button icon="el-icon-arrow-left" size="small" @click="$router.go(-1)">返回</el-button>
+        确认订单信息
+      </div>
 
       <div class="confirm-container">
         <div class="left-section">
@@ -197,7 +200,7 @@ export default {
 <style scoped>
 .confirm-page { background-color: #f5f5f5; min-height: 100vh; padding-bottom: 50px; }
 .w { width: 1200px; margin: 0 auto; padding-top: 20px; }
-.page-header { font-size: 18px; font-weight: bold; margin-bottom: 20px; color: #333; }
+.page-header { font-size: 18px; font-weight: bold; margin-bottom: 20px; color: #333; display: flex; align-items: center; gap: 12px; }
 
 .confirm-container { display: flex; justify-content: space-between; align-items: flex-start; }
 

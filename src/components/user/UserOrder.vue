@@ -23,6 +23,7 @@
             effect="dark">
             {{ getStatusText(item.status) }}
           </el-tag>
+          <el-button type="text" size="mini" @click="toDetail(item.id)">查看详情 ›</el-button>
         </div>
         
         <div class="item-body">
@@ -60,17 +61,16 @@
 
               <template v-if="item.status === 2">
                 <el-button size="mini" type="primary" class="btn-highlight" @click="handleReceive(item)">确认收货</el-button>
-                <el-button size="mini" type="text" @click="openRefundDialog(item)">申请退款</el-button>
+                <el-button size="mini" type="text" @click="toDetail(item.id)">申请退款</el-button>
               </template>
 
               <template v-if="item.status === 3">
                 <el-button size="mini" plain disabled>交易完成</el-button>
-                <el-button size="mini" type="text" @click="openRefundDialog(item)">申请退款</el-button>
                 <el-button size="mini" type="danger" plain @click="handleDelete(item)">删除订单</el-button>
               </template>
 
               <template v-if="item.status === -2">
-                <el-button size="mini" type="text" disabled>退款审核中</el-button>
+                <el-button size="mini" type="text" @click="toDetail(item.id)">查看进度</el-button>
               </template>
               <template v-if="item.status <= -3 || item.status === -1">
                  <el-button size="mini" type="info" plain disabled>
@@ -82,10 +82,6 @@
 
         </div>
         
-        <div v-if="item.status < -1 ||(item.status === 3 && item.refundAdmin)" class="refund-info">
-           <div v-if="item.refund">我的退款理由: {{ item.refund }}</div>
-           <div v-if="item.refundAdmin">商家处理结果: {{ item.refundAdmin }}</div>
-        </div>
       </div>
     </div>
 
@@ -102,29 +98,11 @@
        </el-pagination>
     </div>
 
-    <el-dialog title="申请退款" :visible.sync="refundVisible" width="400px">
-      <el-form label-width="80px">
-        <el-form-item label="退款原因">
-          <el-input 
-            type="textarea" 
-            v-model="refundReason" 
-            placeholder="请详细描述退款原因（必填）"
-            :rows="3">
-          </el-input>
-        </el-form-item>
-      </el-form>
-      <span slot="footer" class="dialog-footer">
-        <el-button @click="refundVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitRefund">提交申请</el-button>
-      </span>
-    </el-dialog>
-
   </div>
 </template>
 
 <script>
-import { getOrderList, cancelOrder, receiveOrder, payOrder, applyRefund, queryAlipayResult, deleteOrder } from '@/api/modules/order'
-import { postForm } from '@/api/axios'
+import { getOrderList, cancelOrder, receiveOrder, queryAlipayResult, deleteOrder } from '@/api/modules/order'
 
 export default {
   name: 'UserOrder',
@@ -137,11 +115,7 @@ export default {
       pageParams: {
         pageNum: 1,
         pageSize: 5
-      },
-      // 退款弹窗数据
-      refundVisible: false,
-      refundReason: '',
-      currentOrder: null
+      }
     }
   },
   mounted() {
@@ -212,6 +186,11 @@ export default {
     getStatusClass(status) {
       return this.$store.getters.getOrderStatusType(status)
     },
+    // 跳转订单详情
+    toDetail(id) {
+      this.$router.push({ name: 'orderDetail', params: { id } })
+    },
+
     //  取消订单
     handleCancel(item) {
       this.$confirm('确定取消该订单吗?', '提示', { type: 'warning' }).then(() => {
@@ -224,40 +203,6 @@ export default {
       }).catch(()=>{})
     },
 
-    //  支付
-    handlePay(item) {
-      this.$confirm('即将跳转到支付宝收银台进行支付，确认？', '支付', { type: 'success' }).then(() => {
-        // 先同步打开一个新窗口，避免被浏览器当作弹窗拦截
-        const payWindow = window.open('', '_blank')
-        if (!payWindow) {
-          this.$message.error('请允许浏览器弹出新窗口，再重试支付')
-          return
-        }
-        payWindow.document.write('<p style="font-family:sans-serif;padding:30px;">正在跳转到支付宝收银台，请稍候...</p>')
-
-        // 发起支付请求，后端返回一段自动提交的表单 HTML
-        postForm('/api/alipay/pay', {
-          orderNo: item.no,
-          totalAmount: item.totalPrice,
-          subject: `商城订单-${item.no}`
-        }).then(htmlContent => {
-          if (!htmlContent) {
-            payWindow.close()
-            this.$message.error('支付请求失败：未收到支付表单')
-            return
-          }
-          // 把后端返回的 form 写入新窗口，浏览器会自动提交到支付宝
-          payWindow.document.open()
-          payWindow.document.write(htmlContent)
-          payWindow.document.close()
-        }).catch(err => {
-          console.error('支付请求失败:', err)
-          payWindow.close()
-          this.$message.error('支付请求失败')
-        })
-      }).catch(() => {})
-    },
-
     // 确认收货
     handleReceive(item) {
       this.$confirm('确认已收到商品?', '提示', { type: 'info' }).then(() => {
@@ -268,30 +213,6 @@ export default {
           }
         })
       }).catch(()=>{})
-    },
-
-    // 打开退款弹窗
-    openRefundDialog(item) {
-      this.currentOrder = item
-      this.refundReason = ''
-      this.refundVisible = true
-    },
-
-    //  提交退款
-    submitRefund() {
-      if (!this.refundReason.trim()) {
-        this.$message.warning('请填写退款原因')
-        return
-      }
-      applyRefund(this.currentOrder.id, this.refundReason).then(res => {
-        if (res.statusCode === '200') {
-          this.$message.success('退款申请已提交')
-          this.refundVisible = false
-          this.loadData()
-        } else {
-          this.$message.error(res.message)
-        }
-      })
     },
 
     // 删除订单
@@ -433,14 +354,6 @@ export default {
 /* 重点按钮样式 */
 .btn-highlight {
   font-weight: bold;
-}
-
-.refund-info {
-  background: #fff8e6;
-  padding: 8px 15px;
-  font-size: 12px;
-  color: #E6A23C;
-  border-top: 1px solid #fff0c2;
 }
 
 .pagination-container {

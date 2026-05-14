@@ -85,7 +85,7 @@
                 class="submit-btn" 
                 :loading="loading"
                 @click="handleSubmit">
-                提交订单
+                去支付
              </el-button>
            </div>
         </div>
@@ -181,11 +181,15 @@ export default {
       createOrder(params).then(res => {
         this.loading = false;
         if (res.statusCode === '200') {
-          this.$message.success('订单提交成功');
           // 清除临时数据
           sessionStorage.removeItem('checkout_data');
-          // 跳转到订单列表页 (待支付状态)
-          this.$router.replace('/user/order'); 
+          // 跳转到订单详情页，让用户直接支付
+          const orderId = res.data;
+          if (orderId) {
+            this.$router.replace({ name: 'orderDetail', params: { id: orderId } });
+          } else {
+            this.$router.replace('/user/order');
+          }
         } else {
           this.$message.error(res.message);
         }

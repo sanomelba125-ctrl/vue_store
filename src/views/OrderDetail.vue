@@ -41,7 +41,12 @@
               <el-button size="small" @click="showRefundPanel = true">申请退款</el-button>
               <el-button type="danger" plain size="small" @click="handleDelete">删除订单</el-button>
             </template>
-            <template v-if="order.status === -1 || order.status <= -3">
+            <template v-if="order.status === -1 || (order.status <= -3 && order.status !== -5)">
+              <el-button type="danger" plain size="small" @click="handleDelete">删除订单</el-button>
+            </template>
+            <!-- 退款驳回：可重新申请退款或删除 -->
+            <template v-if="order.status === -5">
+              <el-button size="small" @click="showRefundPanel = true">重新申请退款</el-button>
               <el-button type="danger" plain size="small" @click="handleDelete">删除订单</el-button>
             </template>
           </div>
@@ -169,7 +174,8 @@ export default {
         '-1': 'el-icon-circle-close',
         '-2': 'el-icon-loading',
         '-3': 'el-icon-refresh-left',
-        '-4': 'el-icon-refresh-left'
+        '-4': 'el-icon-refresh-left',
+        '-5': 'el-icon-warning'
       }
       return map[this.order.status] || 'el-icon-document'
     },
@@ -182,7 +188,8 @@ export default {
         '-1': '订单已取消',
         '-2': '退款申请已提交，等待商家审核',
         '-3': '退款已成功，款项将原路退回',
-        '-4': '订单已被强制退单'
+        '-4': '订单已被强制退单',
+        '-5': '商家驳回了您的退款申请，如有异议可重新申请'
       }
       return map[this.order.status] || ''
     },

@@ -32,7 +32,8 @@ export default new Vuex.Store({
         '-1': '已取消',
         '-2': '退单审核中',
         '-3': '退单成功',
-        '-4': '强制退单'
+        '-4': '强制退单',
+        '-5': '退款申请驳回'
       }
       return map[status] || '未知'
     },
@@ -44,6 +45,7 @@ export default new Vuex.Store({
       if (status === 2) return 'primary'  
       if (status === 3) return 'success'  
       if (status === 0) return 'info'     
+      if (status === -5) return 'danger'  
       return 'info'
     },
     // 获取购物车数量

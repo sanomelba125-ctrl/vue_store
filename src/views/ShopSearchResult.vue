@@ -124,6 +124,7 @@ export default {
     },
     handleSizeChange(val) {
       this.pageSize = val
+      this.pageNum = 1   // 切换每页条数时重置到第一页，避免请求超出范围的页码
       this.loadShops()
     },
     handleCurrentChange(val) {

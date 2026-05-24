@@ -3,7 +3,7 @@ import qs from 'qs'
 import { Message } from 'element-ui'
 import router from '@/router'
 
-axios.defaults.baseURL = "http://localhost:8088/store"; 
+axios.defaults.baseURL = "http://localhost:8089/store"; 
 
 // 请求拦截器自动携带 Token
 axios.interceptors.request.use(config => {
@@ -34,7 +34,9 @@ axios.interceptors.response.use(res => {
 
             window.location.href = '/#/'; 
             
-            return Promise.reject('未登录');
+            // 返回一个永远 pending 的 Promise，阻止后续 .then() 执行，
+            // 同时避免 unhandledrejection 触发 webpack overlay
+            return new Promise(() => {});
 
         case '400':
             Message.error(result.message || '操作失败');

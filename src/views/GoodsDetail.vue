@@ -120,13 +120,135 @@
       <!-- 底部：商品详情描述 -->
       <div class="detail-section">
         <div class="detail-tabs">
-          <div class="tab-header active">商品详情</div>
+          <div class="tab-header" :class="{active: activeTab === 'desc'}" @click="activeTab = 'desc'">商品详情</div>
+          <div class="tab-header" :class="{active: activeTab === 'review'}" @click="switchTab('review')">商品评价 <span v-if="reviewStats.totalCount">({{reviewStats.totalCount}})</span></div>
         </div>
         <div class="detail-body">
-          <div v-if="goods.description" class="desc-content">
-            {{ goods.description }}
+          <div v-show="activeTab === 'desc'">
+            <div v-if="goods.description" class="desc-content">
+              {{ goods.description }}
+            </div>
+            <el-empty v-else description="商家暂未填写商品详情" :image-size="80"></el-empty>
           </div>
-          <el-empty v-else description="商家暂未填写商品详情" :image-size="80"></el-empty>
+          
+          <div v-show="activeTab === 'review'">
+            <!-- 评价聚合数据 -->
+            <div class="review-stats-box" v-if="reviewStats.totalCount > 0">
+              <div class="score-left">
+                <div class="score-num">{{ Number(reviewStats.avgRating).toFixed(1) }}</div>
+                <div class="score-text">综合评分</div>
+              </div>
+              <div class="score-right">
+                <el-rate :value="Number(reviewStats.avgRating)" disabled show-score text-color="#ff9900" :colors="['#99A9BF', '#F7BA2A', '#FF9900']"></el-rate>
+              </div>
+            </div>
+            
+            <!-- 评价列表过滤 -->
+            <div class="review-filter-box" v-if="reviewStats.totalCount > 0">
+              <el-radio-group v-model="hasImages" @change="loadReviews" size="small">
+                <el-radio-button :label="false">全部评价</el-radio-button>
+                <el-radio-button :label="true">只看有图</el-radio-button>
+              </el-radio-group>
+            </div>
+            
+            <!-- 评价列表 -->
+            <div class="review-list-box" v-loading="reviewLoading">
+              <template v-if="reviews.length > 0">
+                <div class="review-item-row" v-for="rv in reviews" :key="rv.id">
+                  <div class="rv-user">
+                    <el-avatar icon="el-icon-user-solid" size="medium"></el-avatar>
+                    <span class="rv-nickname">{{ formatNickname(rv.nickname) }}</span>
+                  </div>
+                  <div class="rv-main">
+                    <el-rate :value="rv.rating" disabled :colors="['#99A9BF', '#F7BA2A', '#FF9900']" class="rv-rate"></el-rate>
+                    <div class="rv-content">{{ rv.content }}</div>
+                    <div class="rv-images" v-if="rv.images">
+                      <el-image 
+                        v-for="(img, idx) in rv.images.split(',')" 
+                        :key="idx" 
+                        :src="getImageUrl(img)" 
+                        :preview-src-list="rv.images.split(',').map(i => getImageUrl(i))"
+                        class="rv-img">
+                      </el-image>
+                    </div>
+                    <div class="rv-time">{{ rv.createTime }}</div>
+                    
+                    <!-- 追加评价 -->
+                    <div class="rv-append-box" v-if="rv.appendContent">
+                      <div class="append-title">[买家追加评价] <span class="append-time">{{ rv.appendTime }}</span></div>
+                      <div class="rv-content">{{ rv.appendContent }}</div>
+                      <div class="rv-images" v-if="rv.appendImages">
+                        <el-image 
+                          v-for="(img, idx) in rv.appendImages.split(',')" 
+                          :key="'app_'+idx" 
+                          :src="getImageUrl(img)" 
+                          :preview-src-list="rv.appendImages.split(',').map(i => getImageUrl(i))"
+                          class="rv-img">
+                        </el-image>
+                      </div>
+                    </div>
+                    
+                    <!-- 商家回复 -->
+                    <div class="rv-merchant-box" v-if="rv.merchantReply">
+                      <div class="merchant-title">[商家回复] <span class="merchant-time">{{ rv.merchantReplyTime }}</span></div>
+                      <div class="merchant-content">{{ rv.merchantReply }}</div>
+                    </div>
+                    
+                    <!-- 交互栏 -->
+                    <div class="rv-actions">
+                      <span class="action-btn" :class="{active: rv.userInteraction === 1}" @click="handleInteract(rv, 1)">
+                        <i class="el-icon-caret-top"></i> 有用 {{rv.likeCount || 0}}
+                      </span>
+                      <span class="action-btn" :class="{active: rv.userInteraction === 2}" @click="handleInteract(rv, 2)">
+                        <i class="el-icon-caret-bottom"></i> 没用 {{rv.dislikeCount || 0}}
+                      </span>
+                      <span class="action-btn" @click="toggleComment(rv)">
+                        <i class="el-icon-chat-dot-round"></i> 评论 {{rv.commentCount || 0}}
+                      </span>
+                    </div>
+
+                    <!-- 评论展开区 -->
+                    <div class="rv-comments-wrapper" v-if="rv.showComment">
+                      <div class="comment-input-row">
+                        <el-input 
+                          size="small" 
+                          v-model="rv.newComment" 
+                          :placeholder="rv.replyTarget ? '回复 @' + rv.replyTarget.nickname + ' :' : '写下你的评论...'"
+                          style="flex:1; margin-right: 10px;">
+                        </el-input>
+                        <el-button size="small" type="text" v-if="rv.replyTarget" @click="rv.replyTarget = null; rv.newComment = ''">取消回复</el-button>
+                        <el-button size="small" type="primary" @click="submitComment(rv)" :loading="rv.commentLoading">发表</el-button>
+                      </div>
+                      <div class="comment-list" v-loading="rv.commentsLoading">
+                        <div class="comment-item" v-for="c in rv.comments" :key="c.id" @click="handleReply(rv, c)">
+                          <span class="c-user">{{ formatNickname(c.nickname) }}</span>
+                          <template v-if="c.targetUserId">
+                            <span class="c-reply"> 回复 </span>
+                            <span class="c-user">@{{ formatNickname(c.targetNickname) }}</span>
+                          </template>
+                          <span class="c-colon">: </span>
+                          <span class="c-text">{{ c.content }}</span>
+                          <span class="c-time">{{ c.createTime }}</span>
+                        </div>
+                        <div class="c-empty" v-if="rv.comments && rv.comments.length === 0">暂无评论，快来抢沙发~</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                <el-pagination
+                  background
+                  layout="prev, pager, next"
+                  :total="reviewTotal"
+                  :page-size="10"
+                  :current-page.sync="reviewPage"
+                  @current-change="loadReviews"
+                  style="text-align: right; margin-top: 20px;">
+                </el-pagination>
+              </template>
+              <el-empty v-else description="暂无评价" :image-size="80"></el-empty>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -137,6 +259,7 @@
 import { getGoodsDetail } from '@/api/modules/goods'
 import { addCart } from '@/api/modules/cart'
 import { getShopDetail } from '@/api/modules/shop'
+import { getReviewList, getReviewStats, interactReview, submitComment, getCommentList } from '@/api/modules/review'
 import NavBar from '@/components/common/NavBar'
 
 export default {
@@ -155,12 +278,20 @@ export default {
         description: '',
         inventory: 0,
         createTime: ''
-      }
+      },
+      activeTab: 'desc',
+      reviewStats: { avgRating: 0, totalCount: 0 },
+      reviews: [],
+      reviewPage: 1,
+      reviewTotal: 0,
+      reviewLoading: false,
+      hasImages: false
     }
   },
   mounted() {
     this.goodsId = this.$route.params.id
     this.init()
+    this.loadReviewStats()
   },
   methods: {
     init() {
@@ -210,6 +341,112 @@ export default {
     },
     formatPrice(price) {
       return Number(price || 0).toFixed(2)
+    },
+    getImageUrl(url) {
+      if (!url) return ''
+      if (url.startsWith('http')) return url
+      return 'http://localhost:8888/store' + url
+    },
+    switchTab(tab) {
+      this.activeTab = tab
+      if (tab === 'review' && this.reviews.length === 0) {
+        this.loadReviews()
+      }
+    },
+    loadReviewStats() {
+      getReviewStats(this.goodsId).then(res => {
+        if (res.statusCode === '200') {
+          this.reviewStats = res.data
+        }
+      })
+    },
+    loadReviews() {
+      this.reviewLoading = true
+      getReviewList(this.goodsId, { pageNum: this.reviewPage, pageSize: 10, hasImages: this.hasImages }).then(res => {
+        this.reviewLoading = false
+        if (res.statusCode === '200') {
+          // 初始化前端本地状态字段
+          this.reviews = (res.data.list || []).map(r => ({
+            ...r,
+            userInteraction: 0, // 0=无, 1=赞, 2=踩 (简易实现)
+            showComment: false,
+            comments: [],
+            newComment: '',
+            replyTarget: null,
+            commentLoading: false,
+            commentsLoading: false
+          }))
+          this.reviewTotal = res.data.total || 0
+        }
+      }).catch(() => { this.reviewLoading = false })
+    },
+    handleInteract(rv, type) {
+      if (!this.$store.getters.isLoggedIn) {
+        this.$message.warning('请先登录')
+        return
+      }
+      const targetType = rv.userInteraction === type ? 0 : type
+      interactReview({ reviewId: rv.id, type: targetType }).then(res => {
+        if (res.statusCode === '200') {
+          // 乐观更新 UI
+          if (rv.userInteraction === 1) rv.likeCount--
+          if (rv.userInteraction === 2) rv.dislikeCount--
+          rv.userInteraction = targetType
+          if (targetType === 1) rv.likeCount++
+          if (targetType === 2) rv.dislikeCount++
+        }
+      })
+    },
+    toggleComment(rv) {
+      rv.showComment = !rv.showComment
+      if (rv.showComment && rv.comments.length === 0) {
+        this.loadComments(rv)
+      }
+    },
+    loadComments(rv) {
+      rv.commentsLoading = true
+      getCommentList(rv.id, { pageNum: 1, pageSize: 50 }).then(res => {
+        rv.commentsLoading = false
+        if (res.statusCode === '200') {
+          rv.comments = res.data.list || []
+        }
+      }).catch(() => { rv.commentsLoading = false })
+    },
+    handleReply(rv, c) {
+      rv.replyTarget = { id: c.userId, nickname: c.nickname }
+      rv.newComment = ''
+    },
+    submitComment(rv) {
+      if (!this.$store.getters.isLoggedIn) {
+        this.$message.warning('请先登录')
+        return
+      }
+      if (!rv.newComment.trim()) {
+        this.$message.warning('请输入评论内容')
+        return
+      }
+      rv.commentLoading = true
+      submitComment({
+        reviewId: rv.id,
+        content: rv.newComment,
+        targetUserId: rv.replyTarget ? rv.replyTarget.id : null
+      }).then(res => {
+        rv.commentLoading = false
+        if (res.statusCode === '200') {
+          this.$message.success('评论成功')
+          rv.newComment = ''
+          rv.replyTarget = null
+          rv.commentCount++
+          this.loadComments(rv)
+        } else {
+          this.$message.error(res.message)
+        }
+      }).catch(() => { rv.commentLoading = false })
+    },
+    formatNickname(name) {
+      if (!name) return '匿名用户'
+      if (name.length <= 2) return name.charAt(0) + '**'
+      return name.charAt(0) + '**' + name.charAt(name.length - 1)
     }
   }
 }
@@ -493,5 +730,198 @@ export default {
   color: #555;
   line-height: 1.9;
   white-space: pre-wrap;
+}
+
+/* 评价样式 */
+.review-stats-box {
+  display: flex;
+  align-items: center;
+  padding: 24px;
+  background: #fafafa;
+  border-radius: 8px;
+  margin-bottom: 24px;
+}
+.score-left {
+  text-align: center;
+  margin-right: 40px;
+}
+.score-num {
+  font-size: 32px;
+  font-weight: 700;
+  color: #ff9900;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.score-text {
+  font-size: 13px;
+  color: #999;
+}
+.score-right {
+  display: flex;
+  align-items: center;
+}
+.review-item-row {
+  display: flex;
+  padding: 24px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+.review-item-row:last-child {
+  border-bottom: none;
+}
+.rv-user {
+  width: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-right: 20px;
+  flex-shrink: 0;
+}
+.rv-nickname {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #666;
+}
+.rv-main {
+  flex: 1;
+}
+.rv-rate {
+  margin-bottom: 12px;
+}
+.rv-content {
+  font-size: 14px;
+  color: #333;
+  line-height: 1.6;
+  margin-bottom: 12px;
+  white-space: pre-wrap;
+}
+.rv-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.rv-img {
+  width: 80px;
+  height: 80px;
+  border-radius: 4px;
+  border: 1px solid #eee;
+  cursor: pointer;
+}
+.rv-time {
+  font-size: 12px;
+  color: #999;
+}
+
+/* 过滤区 */
+.review-filter-box {
+  margin-bottom: 20px;
+}
+
+/* 追评与商家回复 */
+.rv-append-box, .rv-merchant-box {
+  margin-top: 12px;
+  padding: 12px;
+  background-color: #f9f9f9;
+  border-radius: 4px;
+}
+.append-title {
+  font-size: 13px;
+  color: #e4393c;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+.append-time, .merchant-time {
+  font-size: 12px;
+  color: #999;
+  font-weight: normal;
+  margin-left: 8px;
+}
+.merchant-title {
+  font-size: 13px;
+  color: #ff9900;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+.merchant-content {
+  font-size: 13px;
+  color: #555;
+  line-height: 1.5;
+}
+
+/* 交互底栏 */
+.rv-actions {
+  margin-top: 12px;
+  display: flex;
+  gap: 20px;
+}
+.action-btn {
+  font-size: 13px;
+  color: #888;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  transition: color 0.2s;
+}
+.action-btn i {
+  margin-right: 4px;
+  font-size: 15px;
+}
+.action-btn:hover {
+  color: #e4393c;
+}
+.action-btn.active {
+  color: #e4393c;
+  font-weight: bold;
+}
+
+/* 评论区 */
+.rv-comments-wrapper {
+  margin-top: 16px;
+  padding: 16px;
+  background-color: #f7f8fa;
+  border-radius: 6px;
+}
+.comment-input-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.comment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.comment-item {
+  font-size: 13px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.comment-item:hover {
+  background-color: #f0f0f0;
+}
+.c-user {
+  color: #333;
+  font-weight: 600;
+}
+.c-reply {
+  color: #999;
+  margin: 0 4px;
+}
+.c-colon {
+  margin-right: 4px;
+}
+.c-text {
+  color: #444;
+}
+.c-time {
+  color: #bbb;
+  font-size: 12px;
+  margin-left: 8px;
+}
+.c-empty {
+  font-size: 13px;
+  color: #999;
+  text-align: center;
+  padding: 10px 0;
 }
 </style>

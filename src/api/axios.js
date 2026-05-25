@@ -3,7 +3,7 @@ import qs from 'qs'
 import { Message } from 'element-ui'
 import router from '@/router'
 
-axios.defaults.baseURL = "http://localhost:8089/store"; 
+axios.defaults.baseURL = "http://localhost:8888/store"; 
 
 // 请求拦截器自动携带 Token
 axios.interceptors.request.use(config => {

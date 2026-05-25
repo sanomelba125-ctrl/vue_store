@@ -62,9 +62,16 @@
          </template>
       </el-table-column>
       
-      <el-table-column label="操作" align="center" width="220">
+      <el-table-column label="操作" align="center" width="300">
 
         <template slot-scope="scope">
+          <el-button 
+            type="info" 
+            size="mini" 
+            @click="handleViewReviews(scope.row)">
+            查看评价
+          </el-button>
+
           <el-button 
             type="primary" 
             size="mini" 
@@ -145,7 +152,7 @@
         <el-form-item label="商品图片" prop="pic">
           <el-upload
             class="avatar-uploader"
-            action="http://localhost:8088/store/file/upload" 
+            action="http://localhost:8888/store/file/upload" 
             :show-file-list="false"
             :headers="uploadHeaders"
             :on-success="handleUploadSuccess">
@@ -166,6 +173,54 @@
         <el-button type="primary" @click="handleSubmit">确定</el-button>
       </div>
     </el-dialog>
+
+    <!-- 查看评价弹窗 -->
+    <el-dialog title="商品评价管理" :visible.sync="reviewDialogVisible" width="800px">
+      <div v-loading="reviewLoading">
+        <el-table :data="reviewList" border style="width: 100%;">
+          <el-table-column label="买家" width="100" prop="nickname"></el-table-column>
+          <el-table-column label="评分" width="140">
+            <template slot-scope="scope">
+              <el-rate :value="scope.row.rating" disabled></el-rate>
+            </template>
+          </el-table-column>
+          <el-table-column label="评价内容">
+            <template slot-scope="scope">
+              <div style="white-space: pre-wrap;">{{ scope.row.content }}</div>
+              <div v-if="scope.row.appendContent" style="color: #e4393c; margin-top: 5px; font-size: 12px;">[追评] {{ scope.row.appendContent }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column label="我的回复">
+            <template slot-scope="scope">
+              <div v-if="scope.row.merchantReply" style="color: #ff9900; font-size: 12px;">{{ scope.row.merchantReply }}</div>
+              <span v-else style="color: #999; font-size: 12px;">暂无回复</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="90" align="center">
+            <template slot-scope="scope">
+              <el-button size="mini" type="primary" @click="openReplyDialog(scope.row)" :disabled="!!scope.row.merchantReply">回复</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-pagination
+          @current-change="loadReviewData"
+          :current-page.sync="reviewPageNum"
+          :page-size="10"
+          layout="total, prev, pager, next"
+          :total="reviewTotal"
+          style="margin-top: 15px; text-align: center;">
+        </el-pagination>
+      </div>
+    </el-dialog>
+
+    <!-- 商家回复弹窗 -->
+    <el-dialog title="回复买家评价" :visible.sync="replyDialogVisible" width="500px">
+      <el-input type="textarea" v-model="replyContent" :rows="4" placeholder="请输入官方回复..."></el-input>
+      <div slot="footer">
+        <el-button @click="replyDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitReply" :loading="replySubmitLoading">确定</el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -173,6 +228,7 @@
 import { getMyGoods, saveGoods, deleteGoods, updateGoodsStatus } from '@/api/modules/goods'
 import { getMyShops } from '@/api/modules/shop'
 import { getCategoryTree } from '@/api/modules/category'
+import { getReviewList, merchantReplyReview } from '@/api/modules/review'
 
 export default {
   name: 'MyGoodsManage',
@@ -210,8 +266,21 @@ export default {
         price: [{ required: true, message: '必填', trigger: 'blur' }]
       },
       uploadHeaders: {
-        token: localStorage.getItem('token') || ''
+        Authorization: localStorage.getItem('token') || ''
       },
+      // 评价管理
+      reviewDialogVisible: false,
+      reviewLoading: false,
+      currentReviewGoodsId: '',
+      reviewList: [],
+      reviewPageNum: 1,
+      reviewTotal: 0,
+      
+      // 商家回复
+      replyDialogVisible: false,
+      replySubmitLoading: false,
+      replyReviewId: '',
+      replyContent: ''
     }
   },
   mounted() {
@@ -284,7 +353,7 @@ export default {
     getImageUrl(url) {
       if (!url) return ''
       if (url.startsWith('http')) return url
-      return 'http://localhost:8088/store' + url
+      return 'http://localhost:8888/store' + url
     },
 
     handleEdit(row) {
@@ -329,6 +398,47 @@ export default {
             }
          })
       }).catch(()=>{})
+    },
+    handleViewReviews(row) {
+      this.currentReviewGoodsId = row.id
+      this.reviewDialogVisible = true
+      this.reviewPageNum = 1
+      this.loadReviewData()
+    },
+    loadReviewData() {
+      this.reviewLoading = true
+      getReviewList(this.currentReviewGoodsId, { pageNum: this.reviewPageNum, pageSize: 10 }).then(res => {
+        this.reviewLoading = false
+        if (res.statusCode === '200') {
+          this.reviewList = res.data.list || []
+          this.reviewTotal = res.data.total || 0
+        }
+      }).catch(() => { this.reviewLoading = false })
+    },
+    openReplyDialog(row) {
+      this.replyReviewId = row.id
+      this.replyContent = ''
+      this.replyDialogVisible = true
+    },
+    submitReply() {
+      if (!this.replyContent.trim()) {
+        this.$message.warning('请输入回复内容')
+        return
+      }
+      this.replySubmitLoading = true
+      merchantReplyReview({
+        reviewId: this.replyReviewId,
+        content: this.replyContent
+      }).then(res => {
+        this.replySubmitLoading = false
+        if (res.statusCode === '200') {
+          this.$message.success('回复成功')
+          this.replyDialogVisible = false
+          this.loadReviewData()
+        } else {
+          this.$message.error(res.message)
+        }
+      }).catch(() => { this.replySubmitLoading = false })
     }
   }
 }

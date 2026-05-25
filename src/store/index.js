@@ -22,6 +22,11 @@ export default new Vuex.Store({
       return state.addressList.find(item => item.isDefault === 1) || {}
     },
 
+    // 判断是否已登录
+    isLoggedIn: state => {
+      return !!localStorage.getItem('token')
+    },
+
     //获取订单状态文字
     getOrderStatusText: (state) => (status) => {
       const map = {
